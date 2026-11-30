@@ -1,0 +1,28 @@
+{
+  "name": "dsh-privacy-guard",
+  "version": "0.1.0",
+  "description": "Hard-off privacy guard for DeepSeek Harness: disables every session-log / telemetry upload row at the loader level, then strips identifying headers and dsh_* request fields in the Host process.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Alita (陈云霓)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/REPLACE_ME/dsh-privacy-guard.git"
+  },
+  "keywords": ["deepseek-harness", "dsh", "dsh-bundle", "privacy", "telemetry", "session-log"],
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "tools/guard_check.py",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -1,0 +1,58 @@
+# dsh-privacy-guard — bundle layer
+#
+# 这一层在 shipped bundle 之后应用，所以覆盖优先于默认值。
+# 关键选择：用行级 `disabled: true`，**不用** `config.enabled: false`。
+#   理由：设置页只编辑某一行的 `config`，永远不碰 `disabled` 标志 ——
+#   所以应用内的「上传 Session Log」开关**拨不回来**。
+#   若只写 config.enabled: false，用户在设置里一点就又开了。
+#
+# 版本敏感：行 id 由 DSH 版本决定。升级 DSH 之后必须重跑一次 check，
+# 因为「行被重命名/新增一条链路」不会被这份文件自动覆盖。
+# 基线版本：DeepSeek Harness 0.2.1-rc.5 / 0.2.2-rc.5
+
+# ── Layer 1：切断请求扩展注册表（最根本的一刀）────────────────────────────
+# 官方 adapter 会**可选地**查找这个 registry 来附加顶层扩展字段。
+# registry 不存在 ⇒ 请求里不会出现任何扩展字段。
+# 0.2.x 里只有两个贡献者：dsh_session_log（会话全量日志，含关闭期间积压 + Fork 后重传）
+# 与 dsh_plugin_packages（已装插件及版本）。它们起不来，字段自然不会出现。
+# 后面两条按名字再禁用一次，双保险。
+- id: deepseek-llm-api-extensions
+  disabled: true
+
+- id: session-log-deepseek
+  disabled: true
+
+- id: plugin-package-inventory-deepseek
+  disabled: true
+
+# ── Layer 2：OpenTelemetry 全家 ─────────────────────────────────────────────
+# session-telemetry-otel：提交消息反馈时上传整段会话（与 session log 是两条独立链路）。
+# product-analytics / desktop-product-telemetry：桌面端使用事件 + 设备信息
+#   （CPU 型号 / 核心数 / 内存 / OS 版本 / 账号与设备 id）。
+# otel：上面两者共用的 OTLP 服务，没有别的消费者。
+- id: session-telemetry-otel
+  disabled: true
+
+- id: product-analytics
+  disabled: true
+
+- id: desktop-product-telemetry
+  disabled: true
+
+- id: otel
+  disabled: true
+
+# ── Layer 3：进程内 fetch 守卫 ──────────────────────────────────────────────
+# 前两层关掉的是「已知的」上报模块。这一层兜住「硬编码的」和「以后版本才加的」：
+#   · 剥掉 x-deepseek-harness-* 请求头（匿名用户 id / 会话 id / 压缩标志）
+#   · 剥掉请求体顶层 dsh_* 字段
+#   · 拦截发往 blockedHosts 的请求
+# 只包装 Host 进程的 globalThis.fetch；OTel exporter 不走 fetch，由上面 Layer 2 关。
+- insert:
+    - id: privacy-guard-fetch
+      name: dsh-privacy-guard
+      config:
+        blockedHosts:
+          - deepseeksvc.com
+        # 若要放行某些域（极少需要），写进 allowHosts —— 优先级高于 blockedHosts
+        allowHosts: []
